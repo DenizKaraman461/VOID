@@ -1,3 +1,5 @@
+import java.time.LocalDateTime;
+
 public class LogEvent {
     private String date;
     private String time;
@@ -12,9 +14,17 @@ public class LogEvent {
         this.userName =userName;
         this.ipAddress =ipAddress;
     }
+
     public String getDate() { return date;}
     public String getTime() { return time;}
     public String getType() { return type;}
     public String getUserName() { return userName;}
     public String getIpAddress() { return ipAddress;}
+
+    public LocalDateTime getTimestamp() {
+        LocalDateTime timestamp =LocalDateTime.parse( date +"T"+ time);
+        return timestamp;
+    }
+
+
 }
