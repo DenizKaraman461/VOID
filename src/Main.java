@@ -11,6 +11,7 @@ public class Main {
 
         Path path = Path.of("logs/auth.log");
         ArrayList<LogEvent> events = new ArrayList<>();
+        LogParser parser = new LogParser();
 
         int successfulLogins = 0;
         int failedLogins = 0;
@@ -20,8 +21,10 @@ public class Main {
         HashMap<String, ArrayList<LocalDateTime>> failedAccountTimestamps = new HashMap<>();
 
         System.out.println("==================================");
-        System.out.println("VOID v0.3 - Threat Detection Engine");
+        System.out.println("VOID v0.4 - Threat Detection Engine");
         System.out.println("==================================");
+
+        // LOG READING
 
         // LOG READING
 
@@ -31,18 +34,17 @@ public class Main {
 
             while ((line = reader.readLine()) != null) {
 
-                String[] parts = line.split(" ");
+                if (line.isBlank()) {
+                    continue;
+                }
 
-                String date = parts[0];
-                String time = parts[1];
-                String eventType = parts[2];
-                String userName = parts[3].substring(5);
-                String ipAddress = parts[4].substring(3);
+                try {
+                    LogEvent event = parser.parse(line);
+                    events.add(event);
 
-                LogEvent event = new LogEvent(
-                        date, time, eventType, userName, ipAddress);
-
-                events.add(event);
+                } catch (IllegalArgumentException e) {
+                    System.out.println("[WARNING] " + e.getMessage());
+                }
             }
 
         } catch (IOException e) {

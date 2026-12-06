@@ -10,6 +10,7 @@ public class ThreatAlert {
     private final LocalDateTime endTime;
     private final Severity severity;
     private final String details;
+    private String targetUser;
 
     public ThreatAlert(String threatType, String ipAddress,
                        int failedAttempts, LocalDateTime startTime,
@@ -33,16 +34,46 @@ public class ThreatAlert {
         this.details = details;
     }
 
-    public String getThreatType() { return threatType;}
-    public String getIpAddress() { return ipAddress;}
-    public int getFailedAttempts() { return failedAttempts;}
-    public LocalDateTime getStartTime() { return startTime;}
-    public LocalDateTime getEndTime() { return endTime;}
-    public Severity getSeverity() { return severity;}
-    public String getDetails() { return details;}
+    public String getThreatType() {
+        return threatType;
+    }
+
+    public String getIpAddress() {
+        return ipAddress;
+    }
+
+    public int getFailedAttempts() {
+        return failedAttempts;
+    }
+
+    public LocalDateTime getStartTime() {
+        return startTime;
+    }
+
+    public LocalDateTime getEndTime() {
+        return endTime;
+    }
+
+    public Severity getSeverity() {
+        return severity;
+    }
+
+    public String getDetails() {
+        return details;
+    }
+
+    public String getTargetUser() {
+        return targetUser;
+    }
+
+    public void setTargetUser(String targetUser) {
+        this.targetUser = targetUser;
+    }
 
     public long getElapsedSeconds() {
-        long duration =Duration.between( startTime, endTime).getSeconds();
+        long duration = Duration.between(startTime, endTime).getSeconds();
         return duration;
     }
 }
+
+

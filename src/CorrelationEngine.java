@@ -48,7 +48,7 @@ public class CorrelationEngine {
                         && event.getTimestamp().isAfter(last)
                         && correlationDuration <= 120) {
 
-                    result.add(new ThreatAlert(
+                    ThreatAlert alert = new ThreatAlert(
                             "POSSIBLE_ACCOUNT_COMPROMISE",
                             event.getIpAddress(),
                             5,
@@ -58,7 +58,10 @@ public class CorrelationEngine {
                             "Username: " + event.getUserName()
                                     + "\nTime After Brute Force: "
                                     + correlationDuration + " seconds"
-                    ));
+                    );
+
+                    alert.setTargetUser(event.getUserName());
+                    result.add(alert);
 
                     break;
                 }
@@ -80,7 +83,6 @@ public class CorrelationEngine {
                 new HashMap<>();
 
         for (LogEvent event : events) {
-
             if (event.getType().equals("LOGIN_FAILED")) {
 
                 String ip = event.getIpAddress();
@@ -99,45 +101,66 @@ public class CorrelationEngine {
 
             ipEvents.sort(Comparator.comparing(LogEvent::getTimestamp));
 
-            boolean detected = false;
+            ArrayList<int[]> intervals = new ArrayList<>();
 
-            for (int i = 0; i < ipEvents.size() && !detected; i++) {
+            for (int i = 0; i < ipEvents.size(); i++) {
 
                 HashSet<String> users = new HashSet<>();
 
                 LocalDateTime first = ipEvents.get(i).getTimestamp();
+
+                int end = i;
 
                 for (int j = i; j < ipEvents.size(); j++) {
 
                     LogEvent current = ipEvents.get(j);
 
                     long seconds = Duration.between(
-                            first, current.getTimestamp()
-                    ).getSeconds();
+                            first, current.getTimestamp()).getSeconds();
 
                     if (seconds > 60) {
                         break;
                     }
 
                     users.add(current.getUserName());
+                    end = j;
+                }
 
-                    if (users.size() >= 5) {
+                if (users.size() >= 5) {
 
-                        result.add(new ThreatAlert(
-                                "POSSIBLE_PASSWORD_SPRAYING",
-                                ip,
-                                j - i + 1,
-                                first,
-                                current.getTimestamp(),
-                                Severity.HIGH,
-                                "Targeted Accounts: " + users.size()
-                                        + "\nUsernames: " + users
-                        ));
+                    if (!intervals.isEmpty() &&
+                            i <= intervals.get(intervals.size() - 1)[1]) {
 
-                        detected = true;
-                        break;
+                        int[] last = intervals.get(intervals.size() - 1);
+                        last[1] = Math.max(last[1], end);
+
+                    } else {
+                        intervals.add(new int[]{i, end});
                     }
                 }
+            }
+
+            for (int[] interval : intervals) {
+
+                int start = interval[0];
+                int end = interval[1];
+
+                HashSet<String> users = new HashSet<>();
+
+                for (int i = start; i <= end; i++) {
+                    users.add(ipEvents.get(i).getUserName());
+                }
+
+                result.add(new ThreatAlert(
+                        "POSSIBLE_PASSWORD_SPRAYING",
+                        ip,
+                        end - start + 1,
+                        ipEvents.get(start).getTimestamp(),
+                        ipEvents.get(end).getTimestamp(),
+                        Severity.HIGH,
+                        "Targeted Accounts: " + users.size()
+                                + "\nAccounts: " + users
+                ));
             }
         }
 
@@ -156,7 +179,6 @@ public class CorrelationEngine {
                 new HashMap<>();
 
         for (LogEvent event : events) {
-
             if (event.getType().equals("LOGIN_FAILED")) {
 
                 String username = event.getUserName();
@@ -176,46 +198,70 @@ public class CorrelationEngine {
 
             userEvents.sort(Comparator.comparing(LogEvent::getTimestamp));
 
-            boolean detected = false;
+            ArrayList<int[]> intervals = new ArrayList<>();
 
-            for (int i = 0; i < userEvents.size() && !detected; i++) {
+            for (int i = 0; i < userEvents.size(); i++) {
 
                 HashSet<String> ips = new HashSet<>();
 
                 LocalDateTime first = userEvents.get(i).getTimestamp();
+
+                int end = i;
 
                 for (int j = i; j < userEvents.size(); j++) {
 
                     LogEvent current = userEvents.get(j);
 
                     long seconds = Duration.between(
-                            first, current.getTimestamp()
-                    ).getSeconds();
+                            first, current.getTimestamp()).getSeconds();
 
                     if (seconds > 60) {
                         break;
                     }
 
                     ips.add(current.getIpAddress());
+                    end = j;
+                }
 
-                    if (ips.size() >= 5) {
+                if (ips.size() >= 5) {
 
-                        result.add(new ThreatAlert(
-                                "POSSIBLE_DISTRIBUTED_BRUTE_FORCE",
-                                null,
-                                j - i + 1,
-                                first,
-                                current.getTimestamp(),
-                                Severity.HIGH,
-                                "Target Account: " + username
-                                        + "\nUnique Source IPs: " + ips.size()
-                                        + "\nSource IPs: " + ips
-                        ));
+                    if (!intervals.isEmpty() &&
+                            i <= intervals.get(intervals.size() - 1)[1]) {
 
-                        detected = true;
-                        break;
+                        int[] last = intervals.get(intervals.size() - 1);
+                        last[1] = Math.max(last[1], end);
+
+                    } else {
+                        intervals.add(new int[]{i, end});
                     }
                 }
+            }
+
+            for (int[] interval : intervals) {
+
+                int start = interval[0];
+                int end = interval[1];
+
+                HashSet<String> ips = new HashSet<>();
+
+                for (int i = start; i <= end; i++) {
+                    ips.add(userEvents.get(i).getIpAddress());
+                }
+
+                ThreatAlert alert = new ThreatAlert(
+                        "POSSIBLE_DISTRIBUTED_BRUTE_FORCE",
+                        null,
+                        end - start + 1,
+                        userEvents.get(start).getTimestamp(),
+                        userEvents.get(end).getTimestamp(),
+                        Severity.HIGH,
+                        "Target Account: " + username
+                                + "\nUnique Source IPs: " + ips.size()
+                                + "\nSource IPs: " + ips
+                );
+
+                alert.setTargetUser(username);
+                result.add(alert);
             }
         }
 
