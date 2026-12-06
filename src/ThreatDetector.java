@@ -9,26 +9,65 @@ public class ThreatDetector {
     private final int BRUTE_FORCE_THRESHOLD =5;
     private final int TIME_WINDOW_SECONDS =60;
 
-    public ArrayList<ThreatAlert> detectBruteForce( HashMap<String, ArrayList<LocalDateTime>> failedTimestamps) {
+    public ArrayList<ThreatAlert> detectBruteForce(
+            HashMap<String, ArrayList<LocalDateTime>> failedTimestamps) {
 
-        ArrayList<ThreatAlert> alerts =new ArrayList<>();
+        ArrayList<ThreatAlert> alerts = new ArrayList<>();
 
-        for (String ip :failedTimestamps.keySet()) {
+        for (String ip : failedTimestamps.keySet()) {
 
-            ArrayList<LocalDateTime> timestamps =failedTimestamps.get(ip);
+            ArrayList<LocalDateTime> timestamps = failedTimestamps.get(ip);
+
             timestamps.sort(null);
 
-            for (int i =0; i <=timestamps.size() -BRUTE_FORCE_THRESHOLD; i++) {
+            int attackStart = -1;
+            int attackEnd = -1;
 
-                LocalDateTime first =timestamps.get(i);
-                LocalDateTime last =timestamps.get(i +BRUTE_FORCE_THRESHOLD -1);
+            for (int i = 0; i <= timestamps.size() - BRUTE_FORCE_THRESHOLD; i++) {
 
-                long seconds = Duration.between( first, last).getSeconds();
+                int end = i + BRUTE_FORCE_THRESHOLD - 1;
 
-                if( seconds <=TIME_WINDOW_SECONDS) {
-                    ThreatAlert threatAlert =new ThreatAlert("BRUTE_FORCE", ip ,BRUTE_FORCE_THRESHOLD, first, last);
-                    alerts.add(threatAlert);
+                long seconds = Duration.between(
+                        timestamps.get(i),
+                        timestamps.get(end)
+                ).getSeconds();
+
+                if (seconds <= TIME_WINDOW_SECONDS) {
+
+                    if (attackStart == -1) {
+
+                        attackStart = i;
+                        attackEnd = end;
+
+                    } else if (i <= attackEnd) {
+
+                        attackEnd = end;
+
+                    } else {
+
+                        alerts.add(new ThreatAlert(
+                                "BRUTE_FORCE",
+                                ip,
+                                attackEnd - attackStart + 1,
+                                timestamps.get(attackStart),
+                                timestamps.get(attackEnd)
+                        ));
+
+                        attackStart = i;
+                        attackEnd = end;
+                    }
                 }
+            }
+
+            if (attackStart != -1) {
+
+                alerts.add(new ThreatAlert(
+                        "BRUTE_FORCE",
+                        ip,
+                        attackEnd - attackStart + 1,
+                        timestamps.get(attackStart),
+                        timestamps.get(attackEnd)
+                ));
             }
         }
 

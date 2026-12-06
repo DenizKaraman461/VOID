@@ -1,39 +1,39 @@
 # VOID — Cyber Threat Detection Engine
 
-**Version 0.2 | Java 21 | Under Active Development**
+**Version 0.3 | Java 21 | Under Active Development**
 
-VOID is a lightweight, rule-based cybersecurity threat detection engine designed to identify suspicious authentication activity through log analysis.
+VOID is a lightweight, rule-based cybersecurity threat detection engine that identifies suspicious authentication activity through log analysis and event correlation.
 
-The project aims to provide accessible security monitoring for small businesses while exploring cybersecurity and software engineering concepts through hands-on development.
+The project aims to develop an accessible security monitoring solution for small businesses.
 
 ## Current Features
 
 - Authentication log parsing
 - Successful and failed login tracking
-- IP-based event grouping
-- Timestamp parsing and chronological sorting
-- Sliding window-based brute-force detection
-- Structured threat alert generation
-- Command-line security reporting
+- IP-based and account-based event grouping
+- Sliding window-based threat detection
+- Security event correlation
+- Severity classification
+- Overlapping brute-force alert deduplication
+- Unified threat reporting
 
-## Detection Rule
+## Detection Rules
 
-VOID generates a potential brute-force alert when at least five failed login attempts originate from the same IP address within a 60-second window.
+| Threat | Detection Rule | Severity |
+|---|---|---|
+| Brute Force | At least 5 failed login attempts from the same IP within 60 seconds | MEDIUM |
+| Possible Account Compromise | At least 5 failed attempts against the same account from the same IP within 60 seconds, followed by a successful login from that IP to that account within 120 seconds | HIGH |
+| Possible Password Spraying | Failed login attempts targeting at least 5 distinct accounts from the same IP within 60 seconds | HIGH |
+| Possible Distributed Brute Force | Failed login attempts against the same account from at least 5 distinct IP addresses within 60 seconds | HIGH |
 
-## Project Structure
+## Architecture
 
-```
-VOID/
-├── src/
-│   ├── Main.java
-│   ├── LogEvent.java
-│   ├── ThreatAlert.java
-│   └── ThreatDetector.java
-├── logs/
-│   └── auth.log
-├── .gitignore
-└── README.md
-```
+- `Main.java` — Application entry point, log parsing and reporting
+- `LogEvent.java` — Authentication event model
+- `ThreatAlert.java` — Structured security alert model
+- `ThreatDetector.java` — Brute-force detection and overlapping window merging
+- `CorrelationEngine.java` — Security event correlation and advanced detection rules
+- `Severity.java` — Alert severity enumeration
 
 ## Technologies
 
@@ -41,7 +41,9 @@ VOID/
 - Java Collections Framework
 - Java Time API
 - Object-Oriented Programming
-- Git
+- HashMap and HashSet
+- Sliding Window Algorithms
+- Git and GitHub
 
 ## Getting Started
 
@@ -56,41 +58,26 @@ java -cp out Main
 
 The application reads synthetic authentication records from `logs/auth.log`.
 
-## Example Output
-
-```
-VOID v0.2 - Threat Detection Engine
-
-Total Events: 6
-Successful Logins: 1
-Failed Logins: 5
-
-[ALERT] BRUTE_FORCE
-Source IP: 192.168.1.20
-Failed Attempts: 5
-Start Time: 2026-11-25T22:00:03
-End Time: 2026-11-25T22:00:11
-Elapsed Time: 8 seconds
-
-Total Threat Alerts: 1
-```
-
 ## Testing
 
-Seven manual test scenarios have been successfully verified, covering:
+The detection engine has been manually tested against scenarios covering:
 
 - Brute-force detection
-- Multiple source IP addresses
+- Account compromise correlation
+- Password spraying
+- Distributed brute force
 - Time-window boundaries
-- Unsorted log records
-- Multiple suspicious sources
-- Failed attempts spread over longer periods
+- Different usernames and IP addresses
+- Overlapping attack windows
+- Independent attack incidents
+- Multiple threat types in a single log file
+- Negative detection scenarios
 
 ## Roadmap
 
 - [x] Phase 1 — Log Analysis
 - [x] Phase 2 — Threat Detection
-- [ ] Phase 3 — Event Correlation
+- [x] Phase 3 — Event Correlation
 - [ ] Phase 4 — Live Monitoring
 - [ ] Phase 5 — Backend & Database
 - [ ] Phase 6 — Security Dashboard
@@ -99,10 +86,13 @@ Seven manual test scenarios have been successfully verified, covering:
 
 ## Current Limitations
 
-VOID currently supports a predefined synthetic authentication log format. Detection is rule-based, and overlapping time windows may generate repeated alerts.
-
-The current implementation operates on existing log files rather than monitoring events in real time.
+- Supports a predefined authentication log format.
+- Processes existing log files rather than monitoring events in real time.
+- Detection thresholds are currently fixed.
+- Password spraying and distributed brute-force detection generate at most one alert per respective source IP or target account per analysis.
+- Detection rules identify suspicious patterns rather than confirmed attacks.
+- Testing is currently performed manually.
 
 ## Disclaimer
 
-VOID is an educational and defensive cybersecurity project. It is currently a prototype and is not intended to replace production-grade security monitoring solutions.
+VOID is an educational and defensive cybersecurity project under active development. It is not intended to replace production-grade security monitoring solutions.
