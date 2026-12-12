@@ -1,213 +1,160 @@
 # VOID — Cyber Threat Detection Engine
 
-**Version 0.4 | Java 21 | Under Active Development**
+**Version 0.5 | Java 21 | Spring Boot | MySQL | Educational prototype**
 
-VOID is a lightweight, rule-based cybersecurity threat detection
-engine that identifies suspicious authentication activity through
-real-time log monitoring, log analysis, and event correlation.
+VOID is a lightweight, rule-based security monitoring prototype that analyzes synthetic authentication records, correlates suspicious patterns, and persists events and alerts. It is designed for defensive learning and demonstration, not production security monitoring.
 
-The project aims to develop an accessible security monitoring
-solution for small businesses.
+## Features
 
-## Current Features
+- Batch authentication log analysis and real-time file monitoring (legacy CLI).
+- Incremental file reading, input parsing, 180-second event buffer, and synthetic log simulator.
+- Four detection rules, overlapping window merging, severity classification and independent incident detection.
+- REST API for synthetic event ingestion and retrieval.
+- MySQL persistence with Spring Data JPA / Hibernate; separate `events` and `alerts` tables.
+- Input validation, database-backed alert deduplication, and alert updates.
+- Single-instance serialized ingestion and transactions for event/alert persistence.
+- Bounded, newest-first API results, combined filters, and dashboard statistics.
+- Loopback-only backend configuration and environment-based database password.
 
-- Authentication log parsing and validation
-- Successful and failed login tracking
-- IP-based and account-based event grouping
-- Sliding window-based threat detection
-- Security event correlation
-- Severity classification
-- Batch log analysis
-- Real-time log monitoring
-- Incremental file reading
-- 180-second event buffer
-- Live alert deduplication for all four detection rules
-- Automatic cleanup of expired events and alert records
-- Independent and overlapping attack detection
-- Invalid and incomplete log handling
-- Log truncation and missing file recovery
-- Interactive authentication log simulator
+## Detection rules
 
-## Detection Rules
-
-| Threat | Detection Rule | Severity |
+| Rule | Condition | Severity |
 |---|---|---|
-| Brute Force | At least 5 failed login attempts from the same IP within 60 seconds | MEDIUM |
-| Possible Account Compromise | At least 5 failed attempts against the same account from the same IP within 60 seconds, followed by a successful login to that account from the same IP within 120 seconds | HIGH |
-| Possible Password Spraying | Failed login attempts targeting at least 5 distinct accounts from the same IP within 60 seconds | HIGH |
-| Possible Distributed Brute Force | Failed login attempts against the same account from at least 5 distinct IP addresses within 60 seconds | HIGH |
+| BRUTE_FORCE | At least five failed events from the same IP within 60 seconds | MEDIUM |
+| POSSIBLE_ACCOUNT_COMPROMISE | Five failed events against the same account from the same IP within 60 seconds, followed by a successful login event for that account/IP within 120 seconds of the last failure | HIGH |
+| POSSIBLE_PASSWORD_SPRAYING | Failed events targeting at least five distinct accounts from the same IP within 60 seconds | HIGH |
+| POSSIBLE_DISTRIBUTED_BRUTE_FORCE | Failed events against the same account from at least five distinct IPs within 60 seconds | HIGH |
+
+All windows are inclusive at their upper time boundary. A success must occur strictly after the last failure. The rules identify potentially suspicious patterns, not confirmed compromises.
 
 ## Architecture
 
-| Component | Responsibility |
-|---|---|
-| Main.java | Batch log analysis and threat reporting |
-| LogMonitor.java | Real-time log monitoring, event buffering and alert deduplication |
-| LogSimulator.java | Synthetic authentication traffic and controlled attack scenario generation |
-| LogParser.java | Shared log parsing and input validation |
-| LogEvent.java | Authentication event model |
-| ThreatAlert.java | Structured security alert model |
-| ThreatDetector.java | Brute-force detection and overlapping window merging |
-| CorrelationEngine.java | Security event correlation and advanced detection rules |
-| Severity.java | Alert severity enumeration |
+```text
+Synthetic event JSON -> EventController -> EventService (validation + transaction)
+                                              |
+                                              v
+                                    SecurityEventRepository -> MySQL events
+                                              |
+                                      DetectionService
+                                              |
+                              ThreatDetector + CorrelationEngine
+                                              |
+                                          AlertService
+                                              |
+                                    SecurityAlertRepository -> MySQL alerts
 
-### Live Monitoring Workflow
+Dashboard -> GET events / alerts / dashboard stats -> Services -> Repositories
+```
+
+`backend/src/main/java/com/voidsecurity/backend/detection` contains the plain Java detection core. The `entity`, `repository`, `service` and `controller` packages separate persistence, application logic and HTTP handling. The legacy CLI is retained under `src/`.
+
+## Backend setup
+
+Requirements: Java 21, MySQL 8.4, the project's Maven wrapper, and a terminal or IntelliJ IDEA.
+
+Create a dedicated local schema and user once (skip if already configured). Run these statements as a MySQL administrator, replacing the password placeholder with a strong local password:
+
+```sql
+CREATE DATABASE IF NOT EXISTS void_db;
+CREATE USER 'void_app'@'localhost' IDENTIFIED BY 'REPLACE_WITH_LOCAL_PASSWORD';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES
+ON void_db.* TO 'void_app'@'localhost';
+```
+
+Configure `VOID_DB_PASSWORD` in your local IntelliJ run configuration (not stored as a project file), then run `VoidBackendApplication` with Java 21. Alternatively, set the environment variable in your current PowerShell session:
+
+```powershell
+$secret = Read-Host 'VOID MySQL password' -AsSecureString
+$env:VOID_DB_PASSWORD = [System.Net.NetworkCredential]::new('', $secret).Password
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+The backend is available at `http://127.0.0.1:8080`. Keep it local. Never commit passwords or real authentication logs. `ddl-auto=update` is a development setting, not a production database migration strategy.
+
+## REST API
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Application status and version |
+| POST | `/api/events` | Validate and persist a synthetic event; run detection |
+| POST | `/api/events/preview` | Legacy non-persistent JSON echo for demonstrations |
+| GET | `/api/events` | Recent events, optional filters |
+| GET | `/api/alerts` | Recent alerts, optional filters |
+| GET | `/api/dashboard/stats` | All-time counts by event type, alert severity and threat type |
+
+The list endpoints return at most 100 records by default. `limit` is an integer from 1 to 500. Events sort by timestamp and ID descending, alerts by end time and ID descending. Filters combine with AND. Exact string equality follows the configured MySQL collation.
+
+Examples:
 
 ```text
-Log Simulator / Authentication Logs
-                |
-                v
-             auth.log
-                |
-                v
-            LogMonitor
-                |
-                v
-             LogParser
-                |
-                v
-           Event Buffer
-                |
-                v
-  ThreatDetector + CorrelationEngine
-                |
-                v
-       Alert Deduplication
-                |
-                v
-          Security Alerts
+/api/events?limit=10&type=LOGIN_FAILED
+/api/events?ipAddress=192.168.1.160&userName=incident_test
+/api/alerts?severity=HIGH&limit=10
+/api/alerts?threatType=BRUTE_FORCE&severity=MEDIUM
+/api/alerts?targetUser=distributed_test
+/api/dashboard/stats
 ```
 
-## Technologies
+Synthetic event payload:
 
-- Java 21
-- Java Collections Framework
-- Java Time API
-- Java NIO File API
-- RandomAccessFile
-- Object-Oriented Programming
-- HashMap and HashSet
-- Sliding Window Algorithms
-- Exception Handling
-- Input Validation
-- File Polling
-- Git and GitHub
-
-## Getting Started
-
-### Requirements
-
-- JDK 21 or later
-- A terminal or Java-compatible IDE
-
-Compile the project from the project root:
-
-```bash
-javac -d out src/*.java
+```json
+{
+  "type": "LOGIN_FAILED",
+  "userName": "demo_user",
+  "ipAddress": "192.0.2.10"
+}
 ```
 
-### Batch Log Analysis
+Event timestamps are assigned by the backend at ingestion with microsecond precision. Invalid event types, blank/oversized usernames, invalid IPv4 addresses and invalid list filters or limits return HTTP 400. A browser may render a generic error page rather than JSON.
 
-Analyze existing authentication logs:
+## Legacy CLI
 
-```bash
+The Phase 4 CLI supports batch analysis, live monitoring and a log simulator. By default its existing source files can remain a frozen Phase 4 snapshot. To eliminate duplicated detection sources, run the optional consolidation script from the project root **before committing**, with the root `src/` clean in Git:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\share-detection-core.ps1
+```
+
+This compiles the CLI against the backend detection core before updating three imports and removing the five tracked duplicate root source files. If you skip consolidation, the old CLI compile command (`javac -d out src/*.java`) continues to work independently. After consolidation, compile using both source paths:
+
+```powershell
+javac --release 21 -d out src/*.java backend/src/main/java/com/voidsecurity/backend/detection/*.java
 java -cp out Main
-```
-
-### Real-Time Monitoring
-
-Start the live monitoring engine:
-
-```bash
 java -cp out LogMonitor
-```
-
-The monitor checks for new log records every second and
-processes newly appended, complete lines.
-
-### Log Simulator
-
-Open a second terminal while LogMonitor is running:
-
-```bash
+# In a second terminal:
 java -cp out LogSimulator
 ```
 
-Select a simulation scenario:
-
-```text
-===== VOID LOG SIMULATOR =====
-1. Random Traffic
-2. Brute Force
-3. Password Spraying
-4. Distributed Brute Force
-5. Account Compromise
-0. Exit
-```
-
-The simulator generates synthetic authentication records
-without performing real authentication attempts or network attacks.
-
-## Supported Log Format
-
-VOID currently processes authentication logs stored in
-`logs/auth.log`.
-
-Example:
+Supported file format (synthetic records in `logs/auth.log`):
 
 ```text
 2026-12-06 21:00:01 LOGIN_FAILED user=admin ip=192.168.1.20
 2026-12-06 21:00:02 LOGIN_SUCCESS user=root ip=192.168.1.30
 ```
 
-Supported event types:
-
-- LOGIN_SUCCESS
-- LOGIN_FAILED
+The simulator writes records to a local file; it does not perform real authentication attempts. The file simulator and REST ingestion are separate demo paths; automatic forwarding from the file monitor to the backend is not implemented.
 
 ## Testing
 
-The engine has been manually tested against the following scenarios:
+Phase 4 manual tests covered all four rules, overlapping windows, independent incidents, below-threshold cases, file handling, and live deduplication. A historical synthetic batch regression produced 74 events, 20 successes, 54 failures, and 10 alerts.
 
-| Test Scenario | Result |
-|---|---|
-| Brute Force Detection | PASS |
-| Password Spraying Detection | PASS |
-| Distributed Brute Force Detection | PASS |
-| Account Compromise Correlation | PASS |
-| Overlapping Attack Windows | PASS |
-| Independent Attack Incidents | PASS |
-| Real-Time Log Monitoring | PASS |
-| Incremental Log Reading | PASS |
-| Event Buffer Cleanup | PASS |
-| Live Alert Deduplication | PASS |
-| Alert Memory Cleanup | PASS |
-| Invalid Log Handling | PASS |
-| Incomplete Log Handling | PASS |
-| Log File Truncation | PASS |
-| Missing File Recovery During Monitoring | PASS |
-| Random Traffic Simulation | PASS |
-| Controlled Attack Simulations | PASS |
-| 60/61-Second Brute Force Boundary | PASS |
-| 120/121-Second Correlation Boundary | PASS |
-| Below-Threshold Negative Testing | PASS |
-| Batch Analysis Regression Testing | PASS |
+Phase 5 integration tests performed during development verified database creation, valid/invalid event ingestion, event retrieval, all four rules, persistent alert creation and updates, below-threshold behavior, and independent incidents. The final source package also includes a pure Java regression test covering exact 60/120-second boundaries, fractional-second limits, overlap and independent incidents. This test was run with Java 21 and passed all 13 checks when preparing the source package.
 
-### Latest Batch Regression Test
+Run the core regression from the project root:
 
-| Metric | Result |
-|---|---:|
-| Total Events | 74 |
-| Successful Logins | 20 |
-| Failed Logins | 54 |
-| Brute Force Alerts | 6 |
-| Possible Account Compromise Alerts | 2 |
-| Possible Password Spraying Alerts | 1 |
-| Possible Distributed Brute Force Alerts | 1 |
-| Total Threat Alerts | 10 |
+```powershell
+javac --release 21 -d out backend/src/main/java/com/voidsecurity/backend/detection/*.java scripts/DetectionBoundaryTest.java
+java -cp out DetectionBoundaryTest
+```
 
-These results were obtained using synthetic test data
-and do not represent real-world detection accuracy.
+With the backend running, execute the final API smoke test:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-phase5.ps1 -WriteTest
+```
+
+Omit `-WriteTest` for read-only API checks plus a deliberately rejected POST. With it, the script inserts 23 synthetic events and expects five new alerts. No records are deleted. The final Spring Boot/MySQL smoke test must be run against the local installation; the package preparation environment did not have the running backend or its Maven dependencies.
 
 ## Roadmap
 
@@ -215,31 +162,20 @@ and do not represent real-world detection accuracy.
 - [x] Phase 2 — Threat Detection
 - [x] Phase 3 — Event Correlation
 - [x] Phase 4 — Live Monitoring
-- [ ] Phase 5 — Backend & Database
+- [ ] Phase 5 — Backend & Database (final smoke test and commit pending)
 - [ ] Phase 6 — Security Dashboard
-- [ ] Phase 7 — Intelligent Detection
+- [ ] Phase 7 — Intelligent Detection (optional)
 - [ ] Phase 8 — Release
 
-## Current Limitations
+Mark Phase 5 complete after the final smoke test passes on your local backend.
 
-- Supports a predefined authentication log format.
-- Detection thresholds are currently fixed.
-- Live monitoring uses file polling rather than event-driven ingestion.
-- Live monitoring assumes chronologically ordered events.
-- Existing log records are not automatically replayed when live monitoring starts.
-- Buffer and alert cleanup occur when new valid events arrive.
-- Advanced log rotation and concurrent file access scenarios are not fully supported.
-- Missing files at startup are not currently handled by the live monitor.
-- IP field validation does not verify actual IPv4 or IPv6 syntax.
-- High-volume processing performance has not been benchmarked.
-- Events and alerts are not yet stored in a database.
-- Detection rules identify suspicious patterns rather than confirmed attacks.
-- Testing is currently performed manually.
+## Limitations
 
-## Disclaimer
-
-VOID is an educational and defensive cybersecurity project
-under active development.
-
-It is not intended to replace production-grade SIEM or
-security monitoring solutions.
+- Educational, loopback-only prototype; no authentication, authorization, TLS, or production deployment hardening.
+- IPv4 only for REST event input. Legacy file validation checks the field structure, not IP syntax.
+- Fixed rules and 180-second recent-event scan per ingestion; high-volume performance is not benchmarked. Long-running incidents can undercount total historical attempts.
+- Database overlap deduplication is designed for one backend instance. Multi-instance concurrency and out-of-order events are not fully supported.
+- Account-compromise correlation uses the first qualifying failure window per success; distinct successes can each produce an alert. Equal timestamps are not treated as strictly later. String comparisons in Java and MySQL may differ by collation.
+- Alert details exceeding 2,000 Unicode characters are shortened. Statistics cover all persisted data, not a rolling time range. List API supports the first page only.
+- Legacy monitor assumes chronological logs, reads complete appended lines, and has limited rotation/recovery support.
+- Detection accuracy is not validated against real-world traffic. Use only synthetic data; VOID is not a replacement for a production-grade SIEM.
