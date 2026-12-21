@@ -182,7 +182,21 @@ With the backend running, execute the final API smoke test:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-phase5.ps1 -WriteTest
 ```
 
-Omit `-WriteTest` for read-only API checks plus a deliberately rejected POST. With it, the script inserts 23 synthetic events and expects five new alerts. No records are deleted. The final Spring Boot/MySQL smoke test must be run against the local installation; the package preparation environment did not have the running backend or its Maven dependencies.
+Omit `-WriteTest` for read-only API checks plus a deliberately rejected POST. With it, the script inserts 23 synthetic events and expects five new alerts. No records are deleted. The local Spring Boot/MySQL run passed all 23 Phase 5 smoke checks.
+
+### Phase 6 validation (December 21, 2026)
+
+The read-only dashboard smoke test passed **7/7 checks** against the running local backend: HTML, stylesheet, JavaScript, backend health, dashboard statistics, alert filters and event filters. Browser review confirmed the overview, alert list and structured alert evidence. All five synthetic scenarios were run from the dashboard; the recorded totals matched the expected aggregate changes:
+
+| Metric | Before | After | Change |
+|---|---:|---:|---:|
+| Authentication events | 105 | 129 | +24 |
+| Successful logins | 9 | 13 | +4 |
+| Failed logins | 96 | 116 | +20 |
+| Threat alerts | 20 | 26 | +6 |
+| High-severity alerts | 10 | 13 | +3 |
+
+These are results from synthetic local integration testing, not a measurement of detection accuracy on real-world traffic. The dashboard implements five-second polling; its timing was not independently measured in this browser run.
 
 ## Roadmap
 
@@ -191,11 +205,9 @@ Omit `-WriteTest` for read-only API checks plus a deliberately rejected POST. Wi
 - [x] Phase 3 — Event Correlation
 - [x] Phase 4 — Live Monitoring
 - [x] Phase 5 — Backend & Database (23/23 local integration checks passed)
-- [ ] Phase 6 — Security Dashboard (implementation ready; local browser/backend verification pending)
+- [x] Phase 6 — Security Dashboard (7/7 local smoke checks and five browser-based synthetic scenarios)
 - [ ] Phase 7 — Intelligent Detection (optional)
 - [ ] Phase 8 — Release
-
-The Phase 6 dashboard is ready for local smoke testing; mark Phase 6 complete once it passes against your running Spring Boot/MySQL installation.
 
 ## Limitations
 
