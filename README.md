@@ -1,6 +1,6 @@
 # VOID — Cyber Threat Detection Engine
 
-**Version 0.5 | Java 21 | Spring Boot | MySQL | Educational prototype**
+**Backend v0.5 | Phase 6 dashboard | Java 21 | Spring Boot | MySQL | Educational prototype**
 
 VOID is a lightweight, rule-based security monitoring prototype that analyzes synthetic authentication records, correlates suspicious patterns, and persists events and alerts. It is designed for defensive learning and demonstration, not production security monitoring.
 
@@ -15,6 +15,7 @@ VOID is a lightweight, rule-based security monitoring prototype that analyzes sy
 - Single-instance serialized ingestion and transactions for event/alert persistence.
 - Bounded, newest-first API results, combined filters, and dashboard statistics.
 - Loopback-only backend configuration and environment-based database password.
+- Browser-based security dashboard with live API polling, event and alert filters, evidence details, and a synthetic scenario simulator.
 
 ## Detection rules
 
@@ -108,6 +109,33 @@ Synthetic event payload:
 
 Event timestamps are assigned by the backend at ingestion with microsecond precision. Invalid event types, blank/oversized usernames, invalid IPv4 addresses and invalid list filters or limits return HTTP 400. A browser may render a generic error page rather than JSON.
 
+## Security dashboard (Phase 6)
+
+With MySQL running and the backend started, open **http://127.0.0.1:8080/**.
+Spring Boot serves the dashboard from `backend/src/main/resources/static`; no Node.js,
+external frontend dependencies, separate frontend server or CORS configuration is required.
+
+- Overview: total events, successful/failed logins, alert counts, threat distribution and severity breakdown (all persisted data).
+- Threat alerts: filter by severity, threat type, IP and target account; open an alert to inspect its timestamps and evidence.
+- Event explorer: filter by event type, source IP and username.
+- Refresh manually or every five seconds while the page is visible. List views show at most the latest 50 matching records.
+- Synthetic simulator: submit a handful of fictional events to the local API for each of the four detection rules or normal traffic. The simulator uses documentation-only IP addresses and stores records in the local demo database; it does not attempt any real authentication.
+
+All counts and tables come from the existing REST API, not hardcoded demo data. The dashboard
+does not modify the detection engine or the database schema. A sync error is shown explicitly
+and previously loaded data may be stale. Keep the backend on loopback; it has no user accounts
+or access control.
+
+Run the read-only dashboard smoke test from the project root while the backend is running:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-phase6.ps1
+```
+
+Then open the dashboard and check the overview, filters and alert evidence. Optionally run
+a synthetic scenario to observe incoming events and alerts. The Phase 5 write test is still
+available for end-to-end detection and persistence checks.
+
 ## Legacy CLI
 
 The Phase 4 CLI supports batch analysis, live monitoring and a log simulator. By default its existing source files can remain a frozen Phase 4 snapshot. To eliminate duplicated detection sources, run the optional consolidation script from the project root **before committing**, with the root `src/` clean in Git:
@@ -162,12 +190,12 @@ Omit `-WriteTest` for read-only API checks plus a deliberately rejected POST. Wi
 - [x] Phase 2 — Threat Detection
 - [x] Phase 3 — Event Correlation
 - [x] Phase 4 — Live Monitoring
-- [ ] Phase 5 — Backend & Database (final smoke test and commit pending)
-- [ ] Phase 6 — Security Dashboard
+- [x] Phase 5 — Backend & Database (23/23 local integration checks passed)
+- [ ] Phase 6 — Security Dashboard (implementation ready; local browser/backend verification pending)
 - [ ] Phase 7 — Intelligent Detection (optional)
 - [ ] Phase 8 — Release
 
-Mark Phase 5 complete after the final smoke test passes on your local backend.
+The Phase 6 dashboard is ready for local smoke testing; mark Phase 6 complete once it passes against your running Spring Boot/MySQL installation.
 
 ## Limitations
 
@@ -176,6 +204,7 @@ Mark Phase 5 complete after the final smoke test passes on your local backend.
 - Fixed rules and 180-second recent-event scan per ingestion; high-volume performance is not benchmarked. Long-running incidents can undercount total historical attempts.
 - Database overlap deduplication is designed for one backend instance. Multi-instance concurrency and out-of-order events are not fully supported.
 - Account-compromise correlation uses the first qualifying failure window per success; distinct successes can each produce an alert. Equal timestamps are not treated as strictly later. String comparisons in Java and MySQL may differ by collation.
+- Dashboard polling is not a push/WebSocket stream; the four requests per refresh can reflect slightly different database snapshots during ingestion.
 - Alert details exceeding 2,000 Unicode characters are shortened. Statistics cover all persisted data, not a rolling time range. List API supports the first page only.
 - Legacy monitor assumes chronological logs, reads complete appended lines, and has limited rotation/recovery support.
 - Detection accuracy is not validated against real-world traffic. Use only synthetic data; VOID is not a replacement for a production-grade SIEM.

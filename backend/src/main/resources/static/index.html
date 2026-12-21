@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>VOID | Security Console</title>
+    <link rel="stylesheet" href="/dashboard.css">
+    <script src="/dashboard.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#overview">Skip to content</a>
+    <aside class="sidebar">
+        <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">V</span><span>VOID<small>SECURITY CONSOLE</small></span></a>
+        <nav aria-label="Console navigation">
+            <a href="#overview" class="nav-link active">Overview</a>
+            <a href="#alerts" class="nav-link">Threat alerts</a>
+            <a href="#events" class="nav-link">Event explorer</a>
+            <a href="#simulation" class="nav-link">Synthetic simulator</a>
+        </nav>
+        <div class="sidebar-bottom">
+            <span class="label">Environment</span>
+            <strong>Local / demo</strong>
+            <p>Rule-based monitoring. Suspicious activity is not proof of compromise.</p>
+        </div>
+    </aside>
+
+    <main>
+        <header class="topbar">
+            <div><span class="eyebrow">SECURITY OPERATIONS</span><h1>Threat monitoring</h1></div>
+            <div class="top-actions">
+                <span class="status" id="connection" role="status"><span class="status-dot"></span>Connecting</span>
+                <button type="button" class="button" id="refresh">Refresh</button>
+            </div>
+        </header>
+        <div class="notice" id="notice" role="status" hidden></div>
+
+        <section id="overview" aria-labelledby="overview-heading">
+            <div class="section-head">
+                <div><h2 id="overview-heading">Overview</h2><p>All persisted authentication events and alerts</p></div>
+                <span class="muted">Last sync: <time id="last-sync">—</time></span>
+            </div>
+            <div class="metrics">
+                <article class="metric"><span>Total events</span><strong id="total-events">—</strong><div class="metric-foot">Authentication activity</div></article>
+                <article class="metric"><span>Successful logins</span><strong class="success-text" id="successful-logins">—</strong><div class="metric-foot">Accepted credentials</div></article>
+                <article class="metric"><span>Failed logins</span><strong class="warning-text" id="failed-logins">—</strong><div class="metric-foot" id="failure-rate">Failure rate —</div></article>
+                <article class="metric"><span>Threat alerts</span><strong class="danger-text" id="total-alerts">—</strong><div class="metric-foot" id="high-count">High / critical —</div></article>
+            </div>
+            <div class="insights">
+                <article class="panel">
+                    <div class="panel-heading"><h3>Threat distribution</h3><span class="muted">All time</span></div>
+                    <div class="chart" id="threat-chart" aria-label="Alerts by threat type"></div>
+                </article>
+                <article class="panel">
+                    <div class="panel-heading"><h3>Severity breakdown</h3><span class="muted">All time</span></div>
+                    <div class="chart" id="severity-chart" aria-label="Alerts by severity"></div>
+                </article>
+            </div>
+        </section>
+
+        <section id="alerts" class="panel table-panel" aria-labelledby="alerts-heading">
+            <div class="panel-heading section-head">
+                <div><h2 id="alerts-heading">Threat alerts</h2><p>Latest detected incidents · select an alert for evidence</p></div>
+                <label class="switch-label"><input type="checkbox" id="auto-refresh" checked> Auto-refresh (5s)</label>
+            </div>
+            <form class="filters" id="alert-filters">
+                <label>Severity<select name="severity"><option value="">All severities</option><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select></label>
+                <label>Threat type<select name="threatType"><option value="">All threats</option><option value="BRUTE_FORCE">Brute force</option><option value="POSSIBLE_ACCOUNT_COMPROMISE">Possible account compromise</option><option value="POSSIBLE_PASSWORD_SPRAYING">Possible password spraying</option><option value="POSSIBLE_DISTRIBUTED_BRUTE_FORCE">Possible distributed brute force</option></select></label>
+                <label>Source IP<input name="ipAddress" placeholder="e.g. 192.0.2.10" maxlength="15" inputmode="decimal"></label>
+                <label>Target account<input name="targetUser" placeholder="Any account" maxlength="255"></label>
+                <button class="button filter-button" type="submit">Apply</button>
+                <button class="button subtle filter-button" type="reset">Clear</button>
+            </form>
+            <div class="table-scroll">
+                <table><thead><tr><th>Severity</th><th>Threat</th><th>Source IP / target</th><th>Failures</th><th>Last activity</th><th>Evidence</th></tr></thead>
+                    <tbody id="alert-rows"><tr><td colspan="6" class="empty">Waiting for backend…</td></tr></tbody></table>
+            </div>
+            <div class="table-footer" id="alert-count">Latest 50 matching alerts</div>
+        </section>
+
+        <section id="events" class="panel table-panel" aria-labelledby="events-heading">
+            <div class="panel-heading section-head"><div><h2 id="events-heading">Event explorer</h2><p>Recent authentication records received by the API</p></div></div>
+            <form class="filters" id="event-filters">
+                <label>Event type<select name="type"><option value="">All events</option><option value="LOGIN_SUCCESS">Login success</option><option value="LOGIN_FAILED">Login failed</option></select></label>
+                <label>Source IP<input name="ipAddress" placeholder="e.g. 192.0.2.10" maxlength="15" inputmode="decimal"></label>
+                <label>Username<input name="userName" placeholder="Any username" maxlength="255"></label>
+                <button class="button filter-button" type="submit">Apply</button>
+                <button class="button subtle filter-button" type="reset">Clear</button>
+            </form>
+            <div class="table-scroll">
+                <table><thead><tr><th>Time (server local)</th><th>Event type</th><th>Username</th><th>Source IP</th><th>Event ID</th></tr></thead>
+                    <tbody id="event-rows"><tr><td colspan="5" class="empty">Waiting for backend…</td></tr></tbody></table>
+            </div>
+            <div class="table-footer" id="event-count">Latest 50 matching events</div>
+        </section>
+
+        <section id="simulation" class="panel simulation" aria-labelledby="simulation-heading">
+            <div><h2 id="simulation-heading">Synthetic simulator</h2><p>Send fictional authentication records to the local API and observe the detection engine. No real login attempts are made. Records are saved to your demo database.</p></div>
+            <div class="sim-controls">
+                <label>Scenario<select id="scenario"><option value="brute">Brute force (5 failures)</option><option value="compromise">Possible compromise (5 failures + success)</option><option value="spray">Password spraying (5 accounts)</option><option value="distributed">Distributed brute force (5 IPs)</option><option value="normal">Normal traffic (3 successes)</option></select></label>
+                <button class="button primary" id="run-scenario" type="button" disabled>Run scenario</button>
+            </div>
+            <p id="scenario-status" class="muted" role="status">Waiting for backend connection.</p>
+        </section>
+        <footer>VOID · Educational defensive security prototype · Backend <span id="backend-version">—</span></footer>
+    </main>
+
+    <dialog id="alert-dialog" aria-labelledby="detail-title">
+        <form method="dialog" class="dialog-top"><h2 id="detail-title">Alert evidence</h2><button class="button" aria-label="Close evidence">Close</button></form>
+        <div id="detail-body"></div>
+    </dialog>
+</body>
+</html>
