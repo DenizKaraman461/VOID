@@ -261,8 +261,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-phase7.ps1 -W
 Omit `-WriteTest` for five read-only checks. The write test uses fresh synthetic
 accounts and documentation IP labels, inserts 19 events and expects two new
 behavioral alerts (one MEDIUM and one HIGH). Do not run other ingestion during
-the test. Phase 7 must still be verified against the running local MySQL/Spring
-Boot environment and browser before marking it complete.
+the test.
+
+**Local validation (December 26, 2026):** all 16/16 Phase 7 integration checks passed against the running Spring Boot/MySQL backend. All three behavioral scenarios were also executed through the dashboard, producing 15 events and two additional unusual-login alerts (one MEDIUM and one HIGH). The HIGH alert evidence displayed the expected 80/100 heuristic score (50 for a new source plus 30 for three recent failures).
+
+| Metric | Before Phase 7 tests | After API test | After browser scenarios |
+|---|---:|---:|---:|
+| Authentication events | 129 | 148 | 163 |
+| Successful logins | 13 | 29 | 41 |
+| Failed logins | 116 | 119 | 122 |
+| Total threat alerts | 26 | 28 | 30 |
+| Unusual-login alerts | 0 | 2 | 4 |
+
+These results validate the synthetic demo and its persistence/evidence flow; they do not establish real-world detection accuracy.
 
 ## Roadmap
 
@@ -272,7 +283,7 @@ Boot environment and browser before marking it complete.
 - [x] Phase 4 — Live Monitoring
 - [x] Phase 5 — Backend & Database (23/23 local integration checks passed)
 - [x] Phase 6 — Security Dashboard (7/7 local smoke checks and five browser-based synthetic scenarios)
-- [ ] Phase 7 — Intelligent Detection (implemented; local integration and browser validation pending)
+- [x] Phase 7 — Intelligent Detection (16/16 local integration checks and three browser-based behavioral scenarios passed)
 - [ ] Phase 8 — Release
 
 ## Limitations
