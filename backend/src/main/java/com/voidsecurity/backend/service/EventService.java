@@ -43,7 +43,7 @@ public class EventService {
             LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
             SecurityEvent savedEvent = repository.save(new SecurityEvent(now, type, userName, ipAddress));
 
-            List<ThreatAlert> alerts = detectionService.analyzeRecentEvents(now);
+            List<ThreatAlert> alerts = detectionService.analyzeRecentEvents(savedEvent);
             for (ThreatAlert alert : alerts) {
                 alertService.saveDetectedAlert(alert);
             }

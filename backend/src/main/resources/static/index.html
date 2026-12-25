@@ -21,7 +21,7 @@
         <div class="sidebar-bottom">
             <span class="label">Environment</span>
             <strong>Local / demo</strong>
-            <p>Rule-based monitoring. Suspicious activity is not proof of compromise.</p>
+            <p>Rule-based and behavioral monitoring. Suspicious activity is not proof of compromise.</p>
         </div>
     </aside>
 
@@ -56,6 +56,12 @@
                     <div class="chart" id="severity-chart" aria-label="Alerts by severity"></div>
                 </article>
             </div>
+            <article class="panel behavior-panel" aria-labelledby="behavior-heading">
+                <div><h3 id="behavior-heading">Behavioral detection</h3>
+                    <p class="muted">Learns familiar login sources from each account's latest 100 successful logins in the last 30 days. New source alerts require at least three earlier successes.</p>
+                </div>
+                <div class="behavior-count"><strong id="behavior-alert-count">—</strong><span>Unusual login alerts · all time</span></div>
+            </article>
         </section>
 
         <section id="alerts" class="panel table-panel" aria-labelledby="alerts-heading">
@@ -65,7 +71,7 @@
             </div>
             <form class="filters" id="alert-filters">
                 <label>Severity<select name="severity"><option value="">All severities</option><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select></label>
-                <label>Threat type<select name="threatType"><option value="">All threats</option><option value="BRUTE_FORCE">Brute force</option><option value="POSSIBLE_ACCOUNT_COMPROMISE">Possible account compromise</option><option value="POSSIBLE_PASSWORD_SPRAYING">Possible password spraying</option><option value="POSSIBLE_DISTRIBUTED_BRUTE_FORCE">Possible distributed brute force</option></select></label>
+                <label>Threat type<select name="threatType"><option value="">All threats</option><option value="BRUTE_FORCE">Brute force</option><option value="POSSIBLE_ACCOUNT_COMPROMISE">Possible account compromise</option><option value="POSSIBLE_PASSWORD_SPRAYING">Possible password spraying</option><option value="POSSIBLE_DISTRIBUTED_BRUTE_FORCE">Possible distributed brute force</option><option value="POSSIBLE_UNUSUAL_LOGIN">Possible unusual login</option></select></label>
                 <label>Source IP<input name="ipAddress" placeholder="e.g. 192.0.2.10" maxlength="15" inputmode="decimal"></label>
                 <label>Target account<input name="targetUser" placeholder="Any account" maxlength="255"></label>
                 <button class="button filter-button" type="submit">Apply</button>
@@ -97,7 +103,7 @@
         <section id="simulation" class="panel simulation" aria-labelledby="simulation-heading">
             <div><h2 id="simulation-heading">Synthetic simulator</h2><p>Send fictional authentication records to the local API and observe the detection engine. No real login attempts are made. Records are saved to your demo database.</p></div>
             <div class="sim-controls">
-                <label>Scenario<select id="scenario"><option value="brute">Brute force (5 failures)</option><option value="compromise">Possible compromise (5 failures + success)</option><option value="spray">Password spraying (5 accounts)</option><option value="distributed">Distributed brute force (5 IPs)</option><option value="normal">Normal traffic (3 successes)</option></select></label>
+                <label>Scenario<select id="scenario"><option value="brute">Brute force (5 failures)</option><option value="compromise">Possible compromise (5 failures + success)</option><option value="spray">Password spraying (5 accounts)</option><option value="distributed">Distributed brute force (5 IPs)</option><option value="normal">Normal traffic (3 successes)</option><optgroup label="Behavioral detection"><option value="known">Familiar source (4 successes)</option><option value="unusual">New source (baseline + new login)</option><option value="risky">New source after 3 failures (high risk)</option></optgroup></select></label>
                 <button class="button primary" id="run-scenario" type="button" disabled>Run scenario</button>
             </div>
             <p id="scenario-status" class="muted" role="status">Waiting for backend connection.</p>

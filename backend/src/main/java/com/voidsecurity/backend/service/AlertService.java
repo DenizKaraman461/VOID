@@ -1,6 +1,7 @@
 package com.voidsecurity.backend.service;
 
 import com.voidsecurity.backend.detection.ThreatAlert;
+import com.voidsecurity.backend.detection.BehavioralDetector;
 import com.voidsecurity.backend.entity.SecurityAlert;
 import com.voidsecurity.backend.repository.SecurityAlertRepository;
 import org.springframework.data.domain.PageRequest;
@@ -26,7 +27,8 @@ public class AlertService {
     public SecurityAlert saveDetectedAlert(ThreatAlert alert) {
         Optional<SecurityAlert> existingAlert;
 
-        if ("POSSIBLE_ACCOUNT_COMPROMISE".equals(alert.getThreatType())) {
+        if ("POSSIBLE_ACCOUNT_COMPROMISE".equals(alert.getThreatType())
+                || BehavioralDetector.THREAT_TYPE.equals(alert.getThreatType())) {
             existingAlert = repository.findFirstByThreatTypeAndIpAddressAndTargetUserAndEndTime(
                     alert.getThreatType(), alert.getIpAddress(), alert.getTargetUser(), alert.getEndTime());
         } else {

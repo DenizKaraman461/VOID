@@ -1,14 +1,15 @@
 # VOID — Cyber Threat Detection Engine
 
-**Backend v0.5 | Phase 6 dashboard | Java 21 | Spring Boot | MySQL | Educational prototype**
+**Backend API v0.5 | Phase 7 behavioral detection | Java 21 | Spring Boot | MySQL | Educational prototype**
 
-VOID is a lightweight, rule-based security monitoring prototype that analyzes synthetic authentication records, correlates suspicious patterns, and persists events and alerts. It is designed for defensive learning and demonstration, not production security monitoring.
+VOID is a lightweight, rule-based and behavioral security monitoring prototype that analyzes synthetic authentication records, correlates suspicious patterns, and persists events and alerts. It is designed for defensive learning and demonstration, not production security monitoring.
 
 ## Features
 
 - Batch authentication log analysis and real-time file monitoring (legacy CLI).
 - Incremental file reading, input parsing, 180-second event buffer, and synthetic log simulator.
-- Four detection rules, overlapping window merging, severity classification and independent incident detection.
+- Four fixed detection rules, overlapping window merging, severity classification and independent incident detection.
+- Account-specific behavioral baselines with explainable, heuristic risk scores and persisted unusual-login alerts (backend API).
 - REST API for synthetic event ingestion and retrieval.
 - MySQL persistence with Spring Data JPA / Hibernate; separate `events` and `alerts` tables.
 - Input validation, database-backed alert deduplication, and alert updates.
@@ -25,6 +26,7 @@ VOID is a lightweight, rule-based security monitoring prototype that analyzes sy
 | POSSIBLE_ACCOUNT_COMPROMISE | Five failed events against the same account from the same IP within 60 seconds, followed by a successful login event for that account/IP within 120 seconds of the last failure | HIGH |
 | POSSIBLE_PASSWORD_SPRAYING | Failed events targeting at least five distinct accounts from the same IP within 60 seconds | HIGH |
 | POSSIBLE_DISTRIBUTED_BRUTE_FORCE | Failed events against the same account from at least five distinct IPs within 60 seconds | HIGH |
+| POSSIBLE_UNUSUAL_LOGIN | A successful event from an unfamiliar source for an account with at least three earlier successful events in its retained 30-day baseline | MEDIUM / HIGH |
 
 All windows are inclusive at their upper time boundary. A success must occur strictly after the last failure. The rules identify potentially suspicious patterns, not confirmed compromises.
 
@@ -38,7 +40,7 @@ Synthetic event JSON -> EventController -> EventService (validation + transactio
                                               |
                                       DetectionService
                                               |
-                              ThreatDetector + CorrelationEngine
+                              ThreatDetector + CorrelationEngine + BehavioralDetector
                                               |
                                           AlertService
                                               |
@@ -119,7 +121,7 @@ external frontend dependencies, separate frontend server or CORS configuration i
 - Threat alerts: filter by severity, threat type, IP and target account; open an alert to inspect its timestamps and evidence.
 - Event explorer: filter by event type, source IP and username.
 - Refresh manually or every five seconds while the page is visible. List views show at most the latest 50 matching records.
-- Synthetic simulator: submit a handful of fictional events to the local API for each of the four detection rules or normal traffic. The simulator uses documentation-only IP addresses and stores records in the local demo database; it does not attempt any real authentication.
+- Synthetic simulator: submit a handful of fictional events to the local API for each of the four fixed rules, normal traffic, or three behavioral scenarios. The simulator uses documentation-only IP addresses and stores records in the local demo database; it does not attempt any real authentication.
 
 All counts and tables come from the existing REST API, not hardcoded demo data. The dashboard
 does not modify the detection engine or the database schema. A sync error is shown explicitly
@@ -135,6 +137,45 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-phase6.ps1
 Then open the dashboard and check the overview, filters and alert evidence. Optionally run
 a synthetic scenario to observe incoming events and alerts. The Phase 5 write test is still
 available for end-to-end detection and persistence checks.
+
+## Intelligent detection (Phase 7)
+
+The original four fixed rules are unchanged. The backend adds **behavioral anomaly
+detection** for newly ingested successful logins. This is a bounded historical
+profile and a transparent heuristic, **not a trained machine-learning model**.
+
+1. Retrieve at most the latest 100 strictly earlier successful events for the
+   account within the previous 30 days. Exclude events at the current timestamp,
+   future timestamps, failures and other exact usernames.
+2. Require at least three prior successes; otherwise the account has insufficient
+   history and no unusual-login alert is produced.
+3. If the newly observed source IP exists in the retained profile, the login is
+   familiar and no unusual-login alert is produced.
+4. Otherwise create a `POSSIBLE_UNUSUAL_LOGIN` alert. Start with 50 risk points
+   for the new source; add 10 points per earlier failed event for the same
+   account and source in the previous 180 seconds, capped at 50 extra points.
+   Scores 50–70 are MEDIUM; 80–100 are HIGH.
+
+The risk score is a heuristic prioritization aid, not an estimated probability
+of compromise. The evidence records baseline size, known sources, new source,
+prior failure count and the score breakdown. The persisted alert represents
+the successful login as a point in time. The detector runs only for the newly
+received successful event, and its exact-time alert deduplication avoids replay.
+A subsequent success from that source learns it into the normal baseline.
+Existing alerts remain in the database; this feature does not backfill them.
+
+The dashboard includes a behavioral-alert counter, a fifth threat distribution
+category, a new threat filter, expanded evidence with a risk score bar, and these
+synthetic scenarios:
+
+| Scenario | Synthetic events | Expected new behavioral alerts |
+|---|---:|---|
+| Familiar source | 4 | 0 |
+| New source | 4 | 1 MEDIUM, score 50 |
+| New source after 3 failures | 7 | 1 HIGH, score 80 |
+
+Existing legacy CLI behavior is unchanged. No schema change, new dependency,
+external authentication attempt or network service is necessary.
 
 ## Legacy CLI
 
@@ -198,6 +239,31 @@ The read-only dashboard smoke test passed **7/7 checks** against the running loc
 
 These are results from synthetic local integration testing, not a measurement of detection accuracy on real-world traffic. The dashboard implements five-second polling; its timing was not independently measured in this browser run.
 
+### Phase 7 validation
+
+The pure Java behavioral regression passed 15 checks in the preparation
+environment, including cold start, known/new sources, score boundaries,
+time windows, account isolation, capped history and learning a new source.
+The original 13 core regression checks also passed unchanged. Run both on Java 21:
+
+```powershell
+javac --release 21 -d out backend/src/main/java/com/voidsecurity/backend/detection/*.java scripts/DetectionBoundaryTest.java scripts/BehavioralDetectorTest.java
+java -cp out DetectionBoundaryTest
+java -cp out BehavioralDetectorTest
+```
+
+With the local backend restarted and running, run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-phase7.ps1 -WriteTest
+```
+
+Omit `-WriteTest` for five read-only checks. The write test uses fresh synthetic
+accounts and documentation IP labels, inserts 19 events and expects two new
+behavioral alerts (one MEDIUM and one HIGH). Do not run other ingestion during
+the test. Phase 7 must still be verified against the running local MySQL/Spring
+Boot environment and browser before marking it complete.
+
 ## Roadmap
 
 - [x] Phase 1 — Log Analysis
@@ -206,7 +272,7 @@ These are results from synthetic local integration testing, not a measurement of
 - [x] Phase 4 — Live Monitoring
 - [x] Phase 5 — Backend & Database (23/23 local integration checks passed)
 - [x] Phase 6 — Security Dashboard (7/7 local smoke checks and five browser-based synthetic scenarios)
-- [ ] Phase 7 — Intelligent Detection (optional)
+- [ ] Phase 7 — Intelligent Detection (implemented; local integration and browser validation pending)
 - [ ] Phase 8 — Release
 
 ## Limitations
@@ -214,6 +280,7 @@ These are results from synthetic local integration testing, not a measurement of
 - Educational, loopback-only prototype; no authentication, authorization, TLS, or production deployment hardening.
 - IPv4 only for REST event input. Legacy file validation checks the field structure, not IP syntax.
 - Fixed rules and 180-second recent-event scan per ingestion; high-volume performance is not benchmarked. Long-running incidents can undercount total historical attempts.
+- Behavioral profiles have a cold start, use only recent retained successful logins, and may flag legitimate source changes or miss familiar-source compromises. A malicious successful login can become part of the learned baseline. Scores are uncalibrated heuristics; no production training, ground-truth evaluation, or automatic blocking. Account lookups use the database collation and the core filters exact Java usernames; case variants can reduce the available sample in the bounded query.
 - Database overlap deduplication is designed for one backend instance. Multi-instance concurrency and out-of-order events are not fully supported.
 - Account-compromise correlation uses the first qualifying failure window per success; distinct successes can each produce an alert. Equal timestamps are not treated as strictly later. String comparisons in Java and MySQL may differ by collation.
 - Dashboard polling is not a push/WebSocket stream; the four requests per refresh can reflect slightly different database snapshots during ingestion.

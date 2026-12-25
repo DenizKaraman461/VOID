@@ -1,5 +1,6 @@
 package com.voidsecurity.backend.service;
 
+import com.voidsecurity.backend.detection.BehavioralDetector;
 import com.voidsecurity.backend.repository.SecurityAlertRepository;
 import com.voidsecurity.backend.repository.SecurityEventRepository;
 import org.springframework.stereotype.Service;
@@ -32,7 +33,8 @@ public class DashboardService {
 
         Map<String, Long> byType = new LinkedHashMap<>();
         for (String threatType : new String[]{"BRUTE_FORCE", "POSSIBLE_ACCOUNT_COMPROMISE",
-                "POSSIBLE_PASSWORD_SPRAYING", "POSSIBLE_DISTRIBUTED_BRUTE_FORCE"}) {
+                "POSSIBLE_PASSWORD_SPRAYING", "POSSIBLE_DISTRIBUTED_BRUTE_FORCE",
+                BehavioralDetector.THREAT_TYPE}) {
             byType.put(threatType, alerts.countByThreatType(threatType));
         }
 

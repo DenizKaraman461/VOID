@@ -26,5 +26,19 @@ public interface SecurityEventRepository extends JpaRepository<SecurityEvent, Lo
             @Param("userName") String userName,
             Pageable pageable);
 
+    @Query("""
+            select e from SecurityEvent e
+            where e.type = 'LOGIN_SUCCESS'
+              and e.userName = :userName
+              and e.timestamp >= :baselineStart
+              and e.timestamp < :referenceTime
+            order by e.timestamp desc, e.id desc
+            """)
+    List<SecurityEvent> findPriorSuccessfulLogins(
+            @Param("userName") String userName,
+            @Param("baselineStart") LocalDateTime baselineStart,
+            @Param("referenceTime") LocalDateTime referenceTime,
+            Pageable pageable);
+
     long countByType(String type);
 }

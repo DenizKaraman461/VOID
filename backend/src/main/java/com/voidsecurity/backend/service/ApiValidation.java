@@ -1,5 +1,6 @@
 package com.voidsecurity.backend.service;
 
+import com.voidsecurity.backend.detection.BehavioralDetector;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -10,7 +11,8 @@ final class ApiValidation {
     static final Set<String> EVENT_TYPES = Set.of("LOGIN_FAILED", "LOGIN_SUCCESS");
     static final Set<String> THREAT_TYPES = Set.of(
             "BRUTE_FORCE", "POSSIBLE_ACCOUNT_COMPROMISE",
-            "POSSIBLE_PASSWORD_SPRAYING", "POSSIBLE_DISTRIBUTED_BRUTE_FORCE");
+            "POSSIBLE_PASSWORD_SPRAYING", "POSSIBLE_DISTRIBUTED_BRUTE_FORCE",
+            BehavioralDetector.THREAT_TYPE);
     static final Set<String> SEVERITIES = Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL");
 
     private static final String OCTET =

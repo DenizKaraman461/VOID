@@ -5,7 +5,8 @@ const names = {
     BRUTE_FORCE: "Brute force",
     POSSIBLE_ACCOUNT_COMPROMISE: "Possible account compromise",
     POSSIBLE_PASSWORD_SPRAYING: "Possible password spraying",
-    POSSIBLE_DISTRIBUTED_BRUTE_FORCE: "Possible distributed brute force"
+    POSSIBLE_DISTRIBUTED_BRUTE_FORCE: "Possible distributed brute force",
+    POSSIBLE_UNUSUAL_LOGIN: "Possible unusual login"
 };
 const severities = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 const fmt = new Intl.NumberFormat("en-US");
@@ -91,6 +92,7 @@ function renderStats(stats) {
     const total = count(stats.totalEvents);
     $("failure-rate").textContent = "Failure rate " + (total ? (count(stats.failedLogins) / total * 100).toFixed(1) : "0.0") + "%";
     $("high-count").textContent = "High / critical " + fmt.format(count(stats.alertsBySeverity?.HIGH) + count(stats.alertsBySeverity?.CRITICAL));
+    $("behavior-alert-count").textContent = fmt.format(count(stats.alertsByType?.POSSIBLE_UNUSUAL_LOGIN));
     makeChart($("threat-chart"), Object.keys(names), stats.alertsByType);
     makeChart($("severity-chart"), severities, stats.alertsBySeverity, true);
 }
@@ -121,7 +123,24 @@ function detail(alert) {
         ["End (server)", time(alert.endTime)]
     ];
     for (const [key, value] of fields) dl.append(node("dt", key), node("dd", display(value)));
-    body.replaceChildren(dl, node("h3", "Correlation details"),
+    body.replaceChildren(dl);
+    // The score is stored in the existing evidence text; no schema change required.
+    if (alert.threatType === "POSSIBLE_UNUSUAL_LOGIN") {
+        const match = /^Risk score: (\d+)\/100/.exec(alert.details || "");
+        const score = match ? Number(match[1]) : NaN;
+        if (Number.isInteger(score) && score >= 0 && score <= 100) {
+            const risk = node("div", null, "risk-panel");
+            risk.append(node("span", "Heuristic risk score (not a probability)", "muted"),
+                node("strong", score + " / 100", "risk-number"));
+            const meter = node("progress", null, "risk-meter");
+            meter.max = 100;
+            meter.value = score;
+            meter.setAttribute("aria-label", "Heuristic risk score");
+            risk.append(meter);
+            body.append(risk);
+        }
+    }
+    body.append(node("h3", "Correlation details"),
         node("pre", alert.details || "No additional details recorded."));
     $("alert-dialog").showModal();
 }
@@ -254,20 +273,37 @@ async function runScenario() {
         const used = new Set();
         const firstIp = await unusedDemoIp(used);
         const payloads = [];
-        const amount = scenario === "normal" ? 3 : 5;
-        for (let i = 0; i < amount; i++) {
-            payloads.push({
-                type: scenario === "normal" ? "LOGIN_SUCCESS" : "LOGIN_FAILED",
-                userName: scenario === "spray" ? unique + "_" + (i + 1) : unique,
-                ipAddress: scenario === "distributed" && i > 0 ? await unusedDemoIp(used) : firstIp
-            });
-        }
-        if (scenario === "compromise") {
-            payloads.push({type: "LOGIN_SUCCESS", userName: unique, ipAddress: firstIp});
+        if (["known", "unusual", "risky"].includes(scenario)) {
+            // Build a new synthetic account profile first. Then vary only the source
+            // and, for the high-risk case, the preceding fictional failure records.
+            for (let i = 0; i < 3; i++) {
+                payloads.push({type: "LOGIN_SUCCESS", userName: unique, ipAddress: firstIp});
+            }
+            const finalIp = scenario === "known" ? firstIp : await unusedDemoIp(used);
+            if (scenario === "risky") {
+                for (let i = 0; i < 3; i++) {
+                    payloads.push({type: "LOGIN_FAILED", userName: unique, ipAddress: finalIp});
+                }
+            }
+            payloads.push({type: "LOGIN_SUCCESS", userName: unique, ipAddress: finalIp});
+        } else {
+            const amount = scenario === "normal" ? 3 : 5;
+            for (let i = 0; i < amount; i++) {
+                payloads.push({
+                    type: scenario === "normal" ? "LOGIN_SUCCESS" : "LOGIN_FAILED",
+                    userName: scenario === "spray" ? unique + "_" + (i + 1) : unique,
+                    ipAddress: scenario === "distributed" && i > 0 ? await unusedDemoIp(used) : firstIp
+                });
+            }
+            if (scenario === "compromise") {
+                payloads.push({type: "LOGIN_SUCCESS", userName: unique, ipAddress: firstIp});
+            }
         }
         const expected = {brute: "brute force", compromise: "brute force and possible account compromise",
             spray: "brute force and possible password spraying", distributed: "possible distributed brute force",
-            normal: "no new threat alert"};
+            normal: "no new threat alert", known: "no new threat alert",
+            unusual: "possible unusual login (MEDIUM, risk 50)",
+            risky: "possible unusual login (HIGH, risk 80)"};
         for (const payload of payloads) {
             await api("/api/events", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
             sent++;
