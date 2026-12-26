@@ -1,6 +1,6 @@
 # VOID — Cyber Threat Detection Engine
 
-**GenHacks 2026 release candidate | Backend API v0.5 | Java 21 | Spring Boot | MySQL**
+**GenHacks 2026 submission build | Backend API v0.5 | Java 21 | Spring Boot | MySQL**
 
 VOID is a lightweight, rule-based and behavioral security monitoring prototype that analyzes synthetic authentication records, correlates suspicious patterns, and persists events and alerts. It is designed for defensive learning and demonstration, not production security monitoring.
 
@@ -24,7 +24,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-release.ps1
 
 If Java is not on PATH or JAVA_HOME is not set correctly, provide the installed JDK directory with `-JdkHome "C:\path\to\jdk-21"`. The runner compiles the current Java detection core and executes both regression suites, then the Phase 5, 6 and 7 smoke tests. It stops on failure and removes its temporary compilation directory. The normal run performs 57 checks and does not intentionally persist new records (one invalid POST must be rejected). Run the tests without other concurrent ingestion.
 
-Development results already recorded below: 13 core checks, 15 behavioral checks, 23 Phase 5 integration checks, 7 Phase 6 smoke checks and 16 Phase 7 integration checks passed in their respective runs. The new combined release gate still needs to be run on the local application.
+Development results already recorded below: 13 core checks, 15 behavioral checks, 23 Phase 5 integration checks, 7 Phase 6 smoke checks and 16 Phase 7 integration checks passed in their respective runs. **Final local release validation (December 27, 2026): 57/57 checks passed** with Java 21, the running Spring Boot backend, and MySQL (13 core regression, 15 behavioral regression, 17 API smoke, 7 dashboard smoke, and 5 behavioral API/UI smoke checks). The release runner performed no intentional persisted writes. These are synthetic regression and integration results, not a measurement of real-world accuracy.
 
 **Development disclosure:** This is a solo student project. ChatGPT was used as an AI-assisted development tool for code generation, debugging, review, tests and documentation. The implementation uses Java, Spring Boot, Spring Data JPA/Hibernate, Maven, MySQL, HTML, CSS, JavaScript, PowerShell and Git/GitHub. The runtime detection logic is deterministic and heuristic; it does not call an AI service.
 
@@ -308,7 +308,9 @@ These results validate the synthetic demo and its persistence/evidence flow; the
 - [x] Phase 5 — Backend & Database (23/23 local integration checks passed)
 - [x] Phase 6 — Security Dashboard (7/7 local smoke checks and five browser-based synthetic scenarios)
 - [x] Phase 7 — Intelligent Detection (16/16 local integration checks and three browser-based behavioral scenarios passed)
-- [ ] Phase 8 — Release (release candidate and final test runner prepared; final local smoke test and submission pending)
+- [x] Phase 8 — Release (submission build prepared; 57/57 final local checks passed)
+
+Hackathon video upload and Devpost submission are separate from the software release.
 
 ## Limitations
 
